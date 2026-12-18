@@ -6,7 +6,70 @@
   <meta name="theme-color" content="#160d19">
   <meta name="description" content="Una pequeña sorpresa hecha con cariño.">
   <title>Para ti, mi amor ♡</title>
-  <link rel="stylesheet" href="style.css">
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap');
+
+:root { color-scheme: dark; --pink:#f4a9c8; --cream:#f8e9ed; }
+* { box-sizing:border-box; }
+body {
+  margin:0; min-height:100svh; color:var(--cream);
+  background: radial-gradient(ellipse at 50% 35%, #382039 0%, #1d1221 48%, #100b14 100%);
+  font-family:'DM Sans',sans-serif; overflow-x:hidden;
+}
+body::before, body::after {
+  content:""; position:fixed; width:260px; height:260px; border-radius:50%;
+  filter:blur(90px); opacity:.18; pointer-events:none;
+}
+body::before { background:#e66caa; top:5%; left:-130px; }
+body::after { background:#648bd8; right:-130px; bottom:4%; }
+.page { width:min(100% - 30px, 720px); margin:auto; padding:38px 0 22px; position:relative; z-index:1; }
+.card {
+  text-align:center; padding:clamp(22px,5vw,48px);
+  border:1px solid rgba(255,220,235,.15); border-radius:28px;
+  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+  box-shadow:0 25px 90px rgba(0,0,0,.32); backdrop-filter:blur(12px);
+}
+.eyebrow { color:#dca9c2; font-size:10px; letter-spacing:4px; font-weight:600; }
+h1 { font:500 clamp(31px,7vw,53px)/1.15 'Playfair Display',serif; margin:18px 0 12px; }
+h1 span { color:#f1a9c7; font-style:italic; }
+.intro { color:#d5c3d0; line-height:1.8; font-size:14px; }
+.bouquet-wrap { width:min(100%,430px); height:clamp(280px,82vw,430px); margin:4px auto 0; position:relative; }
+canvas { width:100%; height:100%; display:block; position:relative; z-index:1; }
+.glow { position:absolute; width:65%; height:40%; left:17%; bottom:9%; background:#e58bbd; filter:blur(65px); opacity:.14; }
+.message {
+  max-width:510px; margin:4px auto 24px; padding:22px 20px;
+  border-top:1px solid rgba(244,169,200,.2); border-bottom:1px solid rgba(244,169,200,.2);
+  opacity:.45; transform:translateY(10px); transition:opacity .8s,transform .8s;
+}
+.message.revealed { opacity:1; transform:translateY(0); }
+.message .small { color:#e4a6c3; letter-spacing:3px; font-size:9px; }
+.message h2 { font:italic 500 27px 'Playfair Display',serif; margin:9px 0 15px; color:#f4c6d8; }
+.message p:not(.small):not(.signature) { color:#e1d1dc; font-size:13px; line-height:1.9; margin:12px 0; }
+.signature { font:italic 17px 'Playfair Display',serif; color:#f2b4ce; margin-top:22px; }
+.signature span { color:#ff8fba; }
+button {
+  border:1px solid rgba(255,210,230,.55); border-radius:50px; padding:14px 25px;
+  color:#281624; background:linear-gradient(110deg,#f7c2d8,#e89aba);
+  font:600 13px 'DM Sans',sans-serif; cursor:pointer; box-shadow:0 8px 30px rgba(226,130,174,.2);
+  transition:transform .2s,filter .2s;
+}
+button:active { transform:scale(.97); }
+button:hover { filter:brightness(1.08); transform:translateY(-2px); }
+button span { padding:0 7px; }
+.hint { font-size:11px; color:#bda9ba; margin:13px 0 0; }
+footer { text-align:center; color:#8f7d8c; font-size:9px; letter-spacing:3px; padding:20px 0 0; }
+footer span { color:#eaa1c0; }
+@media (max-width:480px) {
+  .page { width:min(100% - 18px,720px); padding:12px 0 18px; }
+  .card { border-radius:22px; padding:25px 17px; }
+  .eyebrow { letter-spacing:2.5px; }
+  .intro { font-size:12px; }
+  .message { padding:18px 5px; }
+  .message p:not(.small):not(.signature) { font-size:12px; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+
+  </style>
 </head>
 <body>
   <div class="stars" aria-hidden="true"></div>
@@ -36,6 +99,111 @@
     </section>
     <footer>HECHO CON AMOR, SOLO PARA TI <span>♡</span></footer>
   </main>
-  <script src="script.js"></script>
+  <script>
+(() => {
+  const canvas = document.getElementById('bouquet');
+  const ctx = canvas.getContext('2d');
+  const button = document.getElementById('surpriseBtn');
+  const message = document.getElementById('message');
+  const hint = document.getElementById('hint');
+  let w=0,h=0,dpr=1,start=performance.now(),revealed=false;
+
+  function resize(){
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    w=r.width; h=r.height; canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener('resize',resize); resize();
+
+  const flowers=[];
+  // Ramo principal: lirios rosados y rosas crema/rosa.
+  for(let i=0;i<9;i++){
+    const x=w*(.25+(i%3)*.25), y=h*(.31+Math.floor(i/3)*.13);
+    flowers.push({x,y,scale:.56+(i%4)*.10,type:i%3===0?'rose':'lily',phase:i*1.7});
+  }
+  function stem(x,y,base,lean){
+    ctx.beginPath();ctx.moveTo(base,h*.88);ctx.quadraticCurveTo(base+lean*.6,h*.65,x,y+10);
+    ctx.strokeStyle='#557c55';ctx.lineWidth=3;ctx.stroke();
+    for(let j=0;j<2;j++){
+      let t=.35+j*.2, lx=base+(x-base)*t+lean*.25, ly=h*.88+(y-h*.88)*t;
+      ctx.save();ctx.translate(lx,ly);ctx.rotate((j?-.8:.8)+(lean*.15));
+      ctx.fillStyle=j?'#547e58':'#70986b';ctx.beginPath();ctx.ellipse(0,0,5,15,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+  }
+  function petal(x,y,rx,ry,rot,color){
+    ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle=color;
+    ctx.beginPath();ctx.ellipse(0,-ry*.55,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  function lily(f,t){
+    const sway=Math.sin(t*.0015+f.phase)*.045;
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(sway);ctx.scale(f.scale,f.scale);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      ctx.save();ctx.rotate(a);
+      const g=ctx.createLinearGradient(0,-4,0,-67);
+      g.addColorStop(0,'#b82c70');g.addColorStop(.35,'#f28bb7');g.addColorStop(1,'#fff0f5');
+      petal(0,0,14,43,0,g);ctx.restore();
+    }
+    ctx.fillStyle='#d6c86e';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<5;i++){let a=i*1.25;ctx.strokeStyle='#e6d9a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(Math.cos(a)*13,-15,Math.cos(a)*20,-25);ctx.stroke();ctx.fillStyle='#8e482f';ctx.beginPath();ctx.arc(Math.cos(a)*20,-25,3,0,7);ctx.fill();}
+    ctx.restore();
+  }
+  function rose(f,t){
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.sin(t*.001+f.phase)*.04);ctx.scale(f.scale*.85,f.scale*.85);
+    for(let layer=0;layer<4;layer++){
+      const n=8-layer, radius=layer*7+3;
+      for(let i=0;i<n;i++){
+        let a=i*Math.PI*2/n+layer*.35;
+        petal(Math.cos(a)*radius,Math.sin(a)*radius,9-layer,17-layer*2,a,
+          layer%2?'#f6c4cf':'#e98cae');
+      }
+    }
+    ctx.fillStyle='#9d4263';ctx.beginPath();ctx.arc(0,0,5,0,7);ctx.fill();ctx.restore();
+  }
+  function butterfly(t){
+    const x=w*(.72+.10*Math.sin(t*.0008)), y=h*(.22+.035*Math.sin(t*.0012));
+    ctx.save();ctx.translate(x,y);ctx.rotate(-.3);
+    const flap=Math.sin(t*.018)*.45;
+    for(const s of [-1,1]){
+      ctx.save();ctx.scale(s,1);ctx.rotate(flap);
+      ctx.fillStyle='#72caff';ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(5,-24,24,-19);ctx.quadraticCurveTo(28,-3,0,4);ctx.fill();
+      ctx.fillStyle='#2865c5';ctx.beginPath();ctx.ellipse(14,-9,5,3,-.5,0,7);ctx.fill();ctx.restore();
+    }
+    ctx.strokeStyle='#e7d8ce';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(0,8);ctx.stroke();
+    ctx.restore();
+  }
+  function draw(t){
+    ctx.clearRect(0,0,w,h);
+    const base=w*.5;
+    // Papel del ramo
+    ctx.fillStyle='rgba(222,145,170,.75)';ctx.beginPath();ctx.moveTo(base-74,h*.62);ctx.lineTo(base+74,h*.62);ctx.lineTo(base+36,h*.96);ctx.lineTo(base-36,h*.96);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(255,220,231,.55)';ctx.lineWidth=2;ctx.stroke();
+    // Tallos y hojas
+    flowers.forEach((f,i)=>stem(f.x,f.y,base+(i-4)*5,(f.x-base)*.12));
+    flowers.forEach(f=>f.type==='rose'?rose(f,t):lily(f,t));
+    // Moño
+    ctx.strokeStyle='#f8d9df';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(base-15,h*.76,23,12,-.35,0,7);ctx.ellipse(base+15,h*.76,23,12,.35,0,7);ctx.stroke();
+    ctx.fillStyle='#fff0e9';ctx.beginPath();ctx.arc(base,h*.76,6,0,7);ctx.fill();
+    butterfly(t);
+    // Partículas suaves
+    for(let i=0;i<24;i++){
+      const x=(i*73+Math.sin(t*.0007+i)*13)%w, y=(i*47+t*.012)%h;
+      ctx.fillStyle=`rgba(255,210,231,${.2+.25*Math.sin(i+t*.002)**2})`;
+      ctx.beginPath();ctx.arc(x,y,1.2,0,7);ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  button.addEventListener('click',()=>{
+    revealed=true;message.classList.add('revealed');
+    button.innerHTML='<span>♡</span> Volver a leer mi mensaje <span>♡</span>';
+    hint.textContent='Esta sorpresa es solo para ti, Laura ♡';
+    message.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  // Mostrar el texto con suavidad al abrir la página; el botón sigue siendo el gesto principal.
+  if(!revealed) setTimeout(()=>{message.style.opacity='';},100);
+})();
+  </script>
 </body>
 </html>
